@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Al Mansour Clinic">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#14b8a6">
+    <title>Al Mansour Dental Clinic - Patient Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        medical: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            500: '#14b8a6', // Teal primary
+                            600: '#0d9488', // Teal hover
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Toast animations */
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-animate { animation: slideUp 0.3s ease-out forwards; }
+    </style>
+</head>
+<body class="text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Navbar -->
+    <header class="bg-white shadow-sm z-10 shrink-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-medical-500 text-white rounded-xl flex items-center justify-center shadow-sm">
+                        <i class="fa-solid fa-tooth text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-xl text-slate-800 leading-tight">Al Mansour</h1>
+                        <p class="text-xs text-slate-500 font-medium tracking-wide uppercase">Dental Clinic</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button type="button" id="connection-status" onclick="window.retryConnection()" title="Tap to reconnect Live Sync" class="flex items-center gap-2 text-sm font-medium text-amber-500 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-full transition-colors cursor-pointer">
+                        <i class="fa-solid fa-circle-notch fa-spin"></i> <span class="hidden sm:inline">Connecting...</span>
+                    </button>
+                    <button onclick="window.openBackupModal()" class="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg font-medium transition-colors shadow-sm text-sm" title="Backup & Import Data">
+                        <i class="fa-solid fa-database text-medical-600"></i> <span class="hidden lg:inline">Backup</span>
+                    </button>
+                    <button id="admin-auth-btn" onclick="window.openAuthModal()" class="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 sm:px-4 py-2 rounded-lg font-medium transition-colors shadow-sm text-sm">
+                        <i class="fa-solid fa-lock"></i> <span class="hidden sm:inline" id="admin-auth-text">Admin Login</span>
+                    </button>
+                    <button onclick="window.openPatientModal()" class="hidden md:flex items-center gap-2 bg-medical-500 hover:bg-medical-600 text-white px-4 py-2 rounded-lg font-medium transition-colors shadow-sm">
+                        <i class="fa-solid fa-plus"></i> Add Patient
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content (Scrollable) -->
+    <main class="flex-1 overflow-y-auto pb-24 md:pb-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+            <!-- Dashboard Insights -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <!-- Total Patients -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-medical-50 text-medical-600 flex items-center justify-center shrink-0 text-lg">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-slate-500 truncate">Total Patients</p>
+                        <p id="stat-total-patients" class="text-xl font-bold text-slate-800">0</p>
+                    </div>
+                </div>
+
+                <!-- Upcoming Appointments -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 text-lg">
+                        <i class="fa-regular fa-calendar-check"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-slate-500 truncate">Upcoming Appts</p>
+                        <p id="stat-upcoming-appts" class="text-xl font-bold text-slate-800">0</p>
+                    </div>
+                </div>
+
+                <!-- Total Revenue (Admin Only) -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 text-lg">
+                        <i class="fa-solid fa-sack-dollar"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-slate-500 truncate flex items-center gap-1">
+                            Total Revenue <i id="revenue-lock-icon" class="fa-solid fa-lock text-[10px] text-slate-400"></i>
+                        </p>
+                        <p id="stat-total-revenue" class="text-lg sm:text-xl font-bold text-slate-800 truncate">---</p>
+                    </div>
+                </div>
+
+                <!-- Pending Dues (Admin Only) -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 text-lg">
+                        <i class="fa-solid fa-file-invoice-dollar"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-slate-500 truncate flex items-center gap-1">
+                            Pending Dues <i id="dues-lock-icon" class="fa-solid fa-lock text-[10px] text-slate-400"></i>
+                        </p>
+                        <p id="stat-pending-dues" class="text-lg sm:text-xl font-bold text-rose-600 truncate">---</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search Bar & Quick Filters -->
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 mb-6 flex flex-col gap-3">
+                <div class="flex flex-col sm:flex-row gap-3 justify-between items-center">
+                    <div class="relative w-full">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="search-input" placeholder="Search by patient name, phone number, or procedure..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all text-sm">
+                    </div>
+                    <!-- Sort Toggle -->
+                    <div class="flex items-center bg-slate-100 p-1 rounded-xl shrink-0 w-full sm:w-auto">
+                        <button type="button" id="sort-alpha-btn" onclick="window.setSortMode('alpha')" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-medical-700 shadow-sm transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-arrow-down-a-z"></i> A-Z
+                        </button>
+                        <button type="button" id="sort-newest-btn" onclick="window.setSortMode('newest')" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-regular fa-clock"></i> Newest
+                        </button>
+                    </div>
+                </div>
+                <!-- Quick Filter Pills -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" data-filter="all" onclick="window.setQuickFilter('all')" class="filter-pill px-3 py-1 rounded-full text-xs font-semibold bg-medical-500 text-white transition-colors">
+                        All Patients
+                    </button>
+                    <button type="button" data-filter="upcoming" onclick="window.setQuickFilter('upcoming')" class="filter-pill px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
+                        <i class="fa-regular fa-calendar-check mr-1"></i> Has Upcoming Appt
+                    </button>
+                    <button type="button" data-filter="dues" onclick="window.setQuickFilter('dues')" class="filter-pill px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
+                        <i class="fa-solid fa-coins mr-1"></i> Has Remaining Dues
+                    </button>
+                </div>
+            </div>
+
+            <!-- Today's Appointments Section -->
+            <div id="today-appointments-container" class="mb-6 hidden">
+                <div class="bg-gradient-to-br from-medical-50 to-white border border-medical-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-medical-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                <i class="fa-solid fa-calendar-day text-lg"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                                    Today's Appointments
+                                    <span id="today-count-badge" class="text-xs font-bold bg-medical-500 text-white px-2.5 py-0.5 rounded-full">0</span>
+                                </h2>
+                                <p id="today-date-label" class="text-xs text-medical-700 font-medium"></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="today-appointments-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Passed Appointments Action Center -->
+            <div id="passed-appointments-container" class="mb-6 hidden">
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-clock-rotate-left text-base"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-amber-900 flex items-center gap-2">
+                                    Passed Appointments
+                                    <span id="passed-count-badge" class="text-xs font-bold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">0</span>
+                                </h2>
+                                <p class="text-xs text-amber-700">These appointments have passed. Mark as attended, move to Pending (No-Show), reschedule, or remove.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="passed-appointments-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pending Patients (No-Show / Follow-up) Section -->
+            <div id="pending-patients-container" class="mb-6 hidden">
+                <div class="bg-violet-50 border border-violet-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-user-clock text-base"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-violet-900 flex items-center gap-2">
+                                    Pending (No-Show / Missed Appts)
+                                    <span id="pending-count-badge" class="text-xs font-bold bg-violet-200 text-violet-900 px-2 py-0.5 rounded-full">0</span>
+                                </h2>
+                                <p class="text-xs text-violet-700">Patients who missed their appointment without rescheduling. Reschedule anytime, remove from pending, or delete.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="pending-patients-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Weekly Schedule View (Sat - Thu, Excluding Friday) -->
+            <div id="weekly-schedule-container" class="mb-8 hidden">
+                <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-week text-medical-500"></i> Weekly Upcoming Schedule (Sat - Thu)
+                </h2>
+                <div id="weekly-schedule-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- All Patient Records Header & Alphabet Jump Bar -->
+            <div id="records-header" class="hidden mb-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-users text-medical-500"></i> All Patient Records
+                    </h2>
+                    <span id="records-count-label" class="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0</span>
+                </div>
+                <!-- Alphabetical Quick Index Bar -->
+                <div id="alphabet-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    <!-- Populated dynamically by JS -->
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div id="loading-state" class="flex flex-col items-center justify-center py-16 text-slate-400">
+                <i class="fa-solid fa-circle-notch fa-spin text-4xl text-medical-500 mb-4"></i>
+                <p class="text-slate-600 font-medium">Loading clinic records...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="hidden flex-col items-center justify-center py-16 text-center bg-white rounded-2xl border border-slate-200 shadow-sm px-4">
+                <div class="w-16 h-16 bg-medical-50 text-medical-500 rounded-2xl flex items-center justify-center text-3xl mb-4">
+                    <i class="fa-solid fa-clipboard-user"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800 mb-1">No patients yet</h3>
+                <p class="text-sm text-slate-500 mb-5 max-w-sm">Start by adding your first dental clinic patient to track their visits, schedule, and payments.</p>
+                <button onclick="window.openPatientModal()" class="bg-medical-500 hover:bg-medical-600 text-white px-5 py-2.5 rounded-xl font-medium transition-colors shadow-sm flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Add First Patient
+                </button>
+            </div>
+
+            <!-- Grouped / Flat Container for Patient Cards -->
+            <div id="patients-grid" class="space-y-6 hidden">
+                <!-- Patient cards injected via JS -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Mobile FAB (Floating Action Button) -->
+    <button onclick="window.openPatientModal()" class="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-medical-500 text-white rounded-full shadow-lg flex items-center justify-center text-xl hover:bg-medical-600 active:scale-95 transition-transform z-20" aria-label="Add Patient">
+        <i class="fa-solid fa-plus"></i>
+    </button>
+
+    <!-- Add/Edit Patient Modal -->
+    <div id="patient-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden transform scale-95 opacity-0 transition-all duration-200" id="patient-modal-content">
+            
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+                <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2" id="modal-title">
+                    <i class="fa-solid fa-user-plus text-medical-500"></i> Add New Patient
+                </h2>
+                <button onclick="window.closePatientModal()" class="text-slate-400 hover:text-slate-600 transition-colors w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200">
+                    <i class="fa-solid fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto flex-1">
+                <form id="patient-form" class="space-y-5">
+                    <input type="hidden" id="doc-id">
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <!-- Name & Phone -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Patient Name <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <i class="fa-regular fa-user absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
+                                <input type="text" id="patient-name" required class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Phone Number <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <i class="fa-solid fa-phone absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="tel" id="patient-phone" required class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Dates & Times -->
+                        <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-5 p-4 bg-slate-50 border border-slate-100 rounded-xl">
+                            <!-- Visit Group -->
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Visit Date <span class="text-rose-500">*</span></label>
+                                    <input type="date" id="visit-date" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all">
+                                    <p class="text-xs text-medical-600 font-medium mt-1 min-h-[16px]" id="visit-day-label"></p>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Visit Time</label>
+                                    <div class="relative">
+                                        <i class="fa-regular fa-clock absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-sm"></i>
+                                        <input type="time" id="visit-time" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Future Group -->
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Next Appt Date</label>
+                                    <input type="date" id="future-date" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all text-slate-600">
+                                    <p class="text-xs text-medical-600 font-medium mt-1 min-h-[16px]" id="future-day-label"></p>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Next Appt Time</label>
+                                    <div class="relative">
+                                        <i class="fa-regular fa-clock absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-sm"></i>
+                                        <input type="time" id="future-time" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all text-slate-600">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Procedure -->
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Procedure <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <i class="fa-solid fa-stethoscope absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="text" id="procedure" list="common-procedures" required placeholder="e.g., Root Canal, Whitening, General Checkup" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all">
+                                <datalist id="common-procedures">
+                                    <option value="General Checkup / كشف">
+                                    <option value="Scaling & Polishing / تنظيف جير">
+                                    <option value="Composite Filling / حشو تجميلي">
+                                    <option value="Root Canal Treatment / حشو عصب">
+                                    <option value="Extraction / خلع">
+                                    <option value="Crown / طربوش">
+                                    <option value="Teeth Whitening / تبييض أسنان">
+                                    <option value="Dental Implant / زراعة أسنان">
+                                    <option value="Orthodontics / تقويم أسنان">
+                                    <option value="Follow-up / متابعة">
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <!-- Finances -->
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Total Cost <span class="text-rose-500">*</span></label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500 font-medium text-sm">EGP</span>
+                                    <input type="number" id="total-cost" required min="0" step="0.01" class="w-full pl-11 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all font-mono">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Amount Paid <span class="text-rose-500">*</span></label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500 font-medium text-sm">EGP</span>
+                                    <input type="number" id="amount-paid" required min="0" step="0.01" class="w-full pl-11 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all font-mono">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Remaining Cost</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500 font-medium text-sm">EGP</span>
+                                    <input type="number" id="remaining-cost" readonly class="w-full pl-11 pr-3 py-2 bg-slate-200 border border-slate-300 rounded-lg text-slate-600 font-mono font-semibold cursor-not-allowed">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Doctor Notes</label>
+                            <textarea id="doctor-notes" rows="3" placeholder="Enter clinical notes, patient preferences, etc." class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 focus:border-medical-500 outline-none transition-all"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 shrink-0">
+                <button type="button" onclick="window.closePatientModal()" class="px-5 py-2 text-slate-600 font-medium hover:bg-slate-200 rounded-lg transition-colors">Cancel</button>
+                <button type="submit" form="patient-form" class="px-5 py-2 bg-medical-500 hover:bg-medical-600 text-white font-medium rounded-lg shadow-sm transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-save"></i> <span id="save-btn-text">Save Record</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Auth Modal (Login Only) -->
+    <div id="auth-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 transform scale-95 opacity-0 transition-all duration-200" id="auth-modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2" id="auth-modal-title">
+                    <i class="fa-solid fa-shield-halved text-medical-500"></i> Admin Login
+                </h3>
+                <button onclick="window.closeAuthModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">Sign in as clinic admin to reveal total revenue and pending dues.</p>
+            <form id="auth-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Admin Email</label>
+                    <input type="email" id="auth-email" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Password</label>
+                    <input type="password" id="auth-password" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 outline-none">
+                </div>
+                <button type="submit" id="auth-submit-btn" class="w-full py-2.5 bg-medical-500 hover:bg-medical-600 text-white font-semibold rounded-lg shadow-sm transition-colors">
+                    Login
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Delete Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 transform scale-95 opacity-0 transition-all duration-200 text-center" id="confirm-modal-content">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mb-4 mx-auto">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800 mb-2">Delete Patient Record?</h3>
+            <p class="text-sm text-slate-500 mb-6">This action cannot be undone. All visit history and payment details for this patient will be permanently removed.</p>
+            <div class="flex gap-3">
+                <button type="button" onclick="window.closeConfirmModal()" class="flex-1 px-4 py-2 text-slate-600 font-medium bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Cancel</button>
+                <button type="button" id="confirm-action-btn" class="flex-1 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg shadow-sm transition-colors">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Reschedule Modal -->
+    <div id="reschedule-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 transform scale-95 opacity-0 transition-all duration-200" id="reschedule-modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-regular fa-calendar-plus text-medical-500"></i> Reschedule Appt
+                </h3>
+                <button onclick="window.closeRescheduleModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            </div>
+            <p class="text-sm text-slate-600 mb-4">Setting new appointment for <span id="reschedule-patient-name" class="font-bold text-slate-800"></span></p>
+            <form id="reschedule-form" class="space-y-4">
+                <input type="hidden" id="reschedule-doc-id">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">New Appointment Date <span class="text-rose-500">*</span></label>
+                    <input type="date" id="reschedule-date" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 outline-none">
+                    <p class="text-xs text-medical-600 font-medium mt-1 min-h-[16px]" id="reschedule-day-label"></p>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">New Appointment Time</label>
+                    <div class="relative">
+                        <i class="fa-regular fa-clock absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="time" id="reschedule-time" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 outline-none">
+                    </div>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="window.closeRescheduleModal()" class="flex-1 px-4 py-2 text-slate-600 font-medium bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Cancel</button>
+                    <button type="submit" id="reschedule-submit-btn" class="flex-1 px-4 py-2 bg-medical-500 hover:bg-medical-600 text-white font-medium rounded-lg shadow-sm transition-colors">Save New Date</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Backup & Restore (Export / Import) Modal -->
+    <div id="backup-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 transform scale-95 opacity-0 transition-all duration-200" id="backup-modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-database text-medical-500"></i> Backup & Transfer Data
+                </h3>
+                <button onclick="window.closeBackupModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-5">Export all patient records to transfer them to any updated version, or import a previous backup file. Duplicate records are skipped automatically.</p>
+
+            <!-- Export Section -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4">
+                <h4 class="text-sm font-bold text-slate-700 mb-1 flex items-center gap-2">
+                    <i class="fa-solid fa-download text-medical-600"></i> Export Current Patients (<span id="backup-patient-count">0</span>)
+                </h4>
+                <p class="text-xs text-slate-500 mb-3">Download a backup file to your phone or computer.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="window.exportBackupJSON()" class="py-2 px-3 bg-medical-500 hover:bg-medical-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-file-code"></i> Backup (.JSON)
+                    </button>
+                    <button type="button" onclick="window.exportBackupCSV()" class="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-file-excel"></i> Excel (.CSV)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Import Section -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <h4 class="text-sm font-bold text-slate-700 mb-1 flex items-center gap-2">
+                    <i class="fa-solid fa-upload text-indigo-600"></i> Import From Backup (.JSON)
+                </h4>
+                <p class="text-xs text-slate-500 mb-3">Select a previously exported <code>.json</code> backup file to restore patients into this version.</p>
+                <input type="file" id="import-file-input" accept=".json,application/json" class="hidden" onchange="window.importBackupJSON(event)">
+                <button type="button" id="import-trigger-btn" onclick="document.getElementById('import-file-input').click()" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-file-import"></i> Choose Backup File to Import
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Firebase & App Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, initializeFirestore, enableNetwork, doc, collection, onSnapshot, addDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================================
+        // 👇 للرفع على لينك دائم مستقل: الصق بيانات Firebase بتاعة عيادتك هنا 👇
+        // =========================================================================
+        const CUSTOM_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyBEssmy1YsnVu8n-cRxXxpHOqMdqyzR4vA",
+            authDomain: "al-mansour-dental-clinic.firebaseapp.com",
+            projectId: "al-mansour-dental-clinic",
+            storageBucket: "al-mansour-dental-clinic.firebasestorage.app",
+            messagingSenderId: "799212697452",
+            appId: "1:799212697452:web:ccd1b31046b7deb9a7e549",
+            measurementId: "G-WT764X5CCM"
+        };
+        // =========================================================================
+
+        // Global state
+        let currentUser = null;
+        let isAdmin = false;
+        let demoAdminMode = false;
+        let allPatients = [];
+        let unsubscribe = null;
+        let connectionTimeout = null;
+        let deleteActionCallback = null;
+        let currentSort = 'alpha'; // 'alpha' (A-Z) or 'newest'
+        let currentFilter = 'all'; // 'all', 'upcoming', 'dues'
+        let selectedLetter = 'ALL';
+
+        // Detect Standalone Custom Firebase Config vs Preview Environment Config
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-dental-app';
+        const hasCustomConfig = Boolean(CUSTOM_FIREBASE_CONFIG.apiKey && CUSTOM_FIREBASE_CONFIG.projectId);
+        const hasEnvConfig = typeof __firebase_config !== 'undefined' && Boolean(__firebase_config);
+        const hasCloudConfig = hasCustomConfig || hasEnvConfig;
+        const firebaseConfig = hasCustomConfig
+            ? CUSTOM_FIREBASE_CONFIG
+            : (hasEnvConfig ? JSON.parse(__firebase_config) : {
+                apiKey: "mock-key", authDomain: "mock.firebaseapp.com", projectId: "mock-project"
+            });
+
+        // Initialize Firebase with mobile/Android-friendly transport settings
+        const app = initializeApp(firebaseConfig);
+        let db;
+        try {
+            db = initializeFirestore(app, {
+                experimentalAutoDetectLongPolling: true,
+                useFetchStreams: false
+            });
+        } catch (err) {
+            console.warn('Fallback to default Firestore:', err);
+            db = getFirestore(app);
+        }
+        const auth = getAuth(app);
+
+        // Firestore Collection Reference
+        // Uses clean 'patients' collection when hosted on your own Firebase project
+        const patientsColRef = hasCustomConfig
+            ? collection(db, 'patients')
+            : collection(db, 'artifacts', appId, 'public', 'data', 'patients');
+
+        // UI Elements
+        const form = document.getElementById('patient-form');
+        const searchInput = document.getElementById('search-input');
+        const totalCostInput = document.getElementById('total-cost');
+        const amountPaidInput = document.getElementById('amount-paid');
+        const remainingCostInput = document.getElementById('remaining-cost');
+
+        // Utility: Escape HTML to prevent XSS / broken markup
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Date, Time & Currency Helpers
+        function formatCurrency(amount) {
+            const num = parseFloat(amount) || 0;
+            return `${num.toLocaleString('en-EG', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} EGP`;
+        }
+
+        function getDayName(dateString) {
+            if (!dateString) return '';
+            const parts = dateString.split('T')[0].split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return '';
+            const date = new Date(parts[0], parts[1] - 1, parts[2]);
+            return date.toLocaleDateString('en-US', { weekday: 'long' });
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return '-';
+            const parts = dateString.split('T')[0].split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return dateString;
+            const date = new Date(parts[0], parts[1] - 1, parts[2]);
+            return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        function formatTime(timeString) {
+            if (!timeString) return '';
+            const [hoursStr, minutesStr] = timeString.split(':');
+            let hours = parseInt(hoursStr, 10);
+            if (isNaN(hours)) return timeString;
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12 || 12;
+            return `${hours}:${minutesStr} ${ampm}`;
+        }
+
+        function getTodayDateString() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function isAppointmentPassed(futureDate, futureTime) {
+            if (!futureDate) return false;
+            const parts = futureDate.split('T')[0].split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return false;
+
+            const now = new Date();
+            let apptDateTime;
+            if (futureTime && futureTime.includes(':')) {
+                const [hours, minutes] = futureTime.split(':').map(Number);
+                apptDateTime = new Date(parts[0], parts[1] - 1, parts[2], hours || 0, minutes || 0, 0);
+            } else {
+                apptDateTime = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59);
+            }
+            return apptDateTime < now;
+        }
+
+        function getFirstLetterGroup(name) {
+            const trimmed = (name || '').trim();
+            if (!trimmed) return '#';
+            let first = trimmed.charAt(0).toUpperCase();
+            if (['أ', 'إ', 'آ'].includes(first)) first = 'ا';
+            return first;
+        }
+
+        function getWhatsAppLink(patient) {
+            const rawPhone = (patient.phone || '').replace(/\D/g, '');
+            if (!rawPhone) return '';
+            let formattedPhone = rawPhone;
+            if (formattedPhone.startsWith('01') && formattedPhone.length === 11) {
+                formattedPhone = '2' + formattedPhone;
+            } else if (formattedPhone.startsWith('00')) {
+                formattedPhone = formattedPhone.slice(2);
+            }
+
+            let msg = `Hello ${patient.name}, this is a reminder from the dental clinic`;
+            if (patient.futureDate) {
+                const dayStr = getDayName(patient.futureDate);
+                const dateStr = formatDate(patient.futureDate);
+                const timeStr = patient.futureTime ? ` at ${formatTime(patient.futureTime)}` : '';
+                msg += ` regarding your upcoming appointment on ${dayStr}, ${dateStr}${timeStr}.`;
+            } else {
+                msg += `. We hope you are doing well!`;
+            }
+            return `https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`;
+        }
+
+        // Toast Notification Helper
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+            toast.className = `toast-animate pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i> <span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Auto-calculate remaining cost
+        function updateRemainingCost() {
+            const total = parseFloat(totalCostInput.value) || 0;
+            const paid = parseFloat(amountPaidInput.value) || 0;
+            const remaining = Math.max(0, total - paid);
+            remainingCostInput.value = remaining.toFixed(2);
+        }
+        totalCostInput.addEventListener('input', updateRemainingCost);
+        amountPaidInput.addEventListener('input', updateRemainingCost);
+
+        // Live Day Name labels in Modals
+        function bindDayLabel(inputId, labelId) {
+            const input = document.getElementById(inputId);
+            const label = document.getElementById(labelId);
+            if (!input || !label) return;
+            const update = () => {
+                const day = getDayName(input.value);
+                label.innerText = day ? `Day: ${day}` : '';
+            };
+            input.addEventListener('change', update);
+            input.addEventListener('input', update);
+        }
+        bindDayLabel('visit-date', 'visit-day-label');
+        bindDayLabel('future-date', 'future-day-label');
+        bindDayLabel('reschedule-date', 'reschedule-day-label');
+
+        // Modal Animation Helpers
+        function showModal(modalId, contentId) {
+            const modal = document.getElementById(modalId);
+            const content = document.getElementById(contentId);
+            modal.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            });
+        }
+
+        function hideModal(modalId, contentId) {
+            const modal = document.getElementById(modalId);
+            const content = document.getElementById(contentId);
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 180);
+        }
+
+        // Update Connection Status Pill
+        function setConnectionStatus(status) {
+            const el = document.getElementById('connection-status');
+            if (!el) return;
+            if (status === 'connected') {
+                el.className = 'flex items-center gap-2 text-sm font-medium text-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-full transition-colors cursor-pointer';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span class="hidden sm:inline">Live Sync</span>`;
+            } else if (status === 'offline' || status === 'error') {
+                el.className = 'flex items-center gap-2 text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-full transition-colors cursor-pointer';
+                el.innerHTML = `<i class="fa-solid fa-rotate-right"></i> <span class="hidden sm:inline">Offline (Tap to Retry)</span>`;
+            } else if (status === 'unconfigured') {
+                el.className = 'flex items-center gap-2 text-sm font-medium text-rose-600 bg-rose-50 px-3 py-1.5 rounded-full cursor-pointer';
+                el.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <span class="hidden sm:inline">Add Firebase Config</span>`;
+            } else {
+                el.className = 'flex items-center gap-2 text-sm font-medium text-amber-600 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-full transition-colors cursor-pointer';
+                el.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> <span class="hidden sm:inline">Connecting...</span>`;
+            }
+        }
+
+        // Update Admin UI State
+        function updateAdminUI() {
+            const btn = document.getElementById('admin-auth-btn');
+            const revLock = document.getElementById('revenue-lock-icon');
+            const duesLock = document.getElementById('dues-lock-icon');
+
+            if (isAdmin) {
+                btn.className = 'flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 sm:px-4 py-2 rounded-lg font-medium transition-colors shadow-sm text-sm';
+                btn.innerHTML = `<i class="fa-solid fa-unlock"></i> <span class="hidden sm:inline" id="admin-auth-text">Admin Logout</span>`;
+                revLock.classList.add('hidden');
+                duesLock.classList.add('hidden');
+            } else {
+                btn.className = 'flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 sm:px-4 py-2 rounded-lg font-medium transition-colors shadow-sm text-sm';
+                btn.innerHTML = `<i class="fa-solid fa-lock"></i> <span class="hidden sm:inline" id="admin-auth-text">Admin Login</span>`;
+                revLock.classList.remove('hidden');
+                duesLock.classList.remove('hidden');
+            }
+            updateDashboardStats();
+        }
+
+        // Dashboard Stats Calculation
+        function updateDashboardStats() {
+            const totalPatients = allPatients.length;
+            let upcomingCount = 0;
+            let totalRevenue = 0;
+            let pendingDues = 0;
+
+            allPatients.forEach(p => {
+                if (p.futureDate && !isAppointmentPassed(p.futureDate, p.futureTime)) {
+                    upcomingCount++;
+                }
+                totalRevenue += parseFloat(p.amountPaid) || 0;
+                pendingDues += parseFloat(p.remainingCost) || 0;
+            });
+
+            document.getElementById('stat-total-patients').innerText = totalPatients;
+            document.getElementById('stat-upcoming-appts').innerText = upcomingCount;
+
+            if (isAdmin) {
+                document.getElementById('stat-total-revenue').innerText = formatCurrency(totalRevenue);
+                document.getElementById('stat-pending-dues').innerText = formatCurrency(pendingDues);
+            } else {
+                document.getElementById('stat-total-revenue').innerText = '---';
+                document.getElementById('stat-pending-dues').innerText = '---';
+            }
+        }
+
+        // Sort & Filter Controls
+        window.setSortMode = (mode) => {
+            currentSort = mode;
+            const alphaBtn = document.getElementById('sort-alpha-btn');
+            const newestBtn = document.getElementById('sort-newest-btn');
+            if (mode === 'alpha') {
+                alphaBtn.className = 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-medical-700 shadow-sm transition-all flex items-center justify-center gap-1.5';
+                newestBtn.className = 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all flex items-center justify-center gap-1.5';
+            } else {
+                newestBtn.className = 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-medical-700 shadow-sm transition-all flex items-center justify-center gap-1.5';
+                alphaBtn.className = 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all flex items-center justify-center gap-1.5';
+                selectedLetter = 'ALL';
+            }
+            renderAll();
+        };
+
+        window.setQuickFilter = (filter) => {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-pill').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = 'filter-pill px-3 py-1 rounded-full text-xs font-semibold bg-medical-500 text-white transition-colors';
+                } else {
+                    btn.className = 'filter-pill px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors';
+                }
+            });
+            renderAll();
+        };
+
+        window.setSelectedLetter = (letter) => {
+            selectedLetter = letter;
+            renderAll();
+        };
+
+        // Patient Card HTML Generator
+        function buildPatientCardHTML(p) {
+            const hasDues = (parseFloat(p.remainingCost) || 0) > 0;
+            const hasFuture = Boolean(p.futureDate);
+            const passedFuture = hasFuture && isAppointmentPassed(p.futureDate, p.futureTime);
+            const waLink = getWhatsAppLink(p);
+            const safeName = escapeHtml(p.name);
+            const safePhone = escapeHtml(p.phone);
+            const safeProc = escapeHtml(p.procedure);
+            const safeNotes = escapeHtml(p.notes);
+
+            return `
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all p-5 flex flex-col justify-between gap-4">
+                    <div>
+                        <!-- Header -->
+                        <div class="flex justify-between items-start gap-2 mb-3">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="font-bold text-slate-800 text-base truncate">${safeName}</h3>
+                                    ${p.isPending ? `<span class="text-[10px] font-bold uppercase tracking-wider bg-violet-100 text-violet-700 px-2 py-0.5 rounded-full">Pending</span>` : ''}
+                                </div>
+                                <a href="tel:${safePhone}" class="text-xs text-medical-600 hover:underline font-medium inline-flex items-center gap-1.5 mt-0.5">
+                                    <i class="fa-solid fa-phone text-[10px]"></i> ${safePhone}
+                                </a>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                ${waLink ? `
+                                    <a href="${waLink}" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-full text-emerald-500 hover:bg-emerald-50 flex items-center justify-center transition-colors" title="WhatsApp Reminder">
+                                        <i class="fa-brands fa-whatsapp text-base"></i>
+                                    </a>
+                                ` : ''}
+                                <button onclick="window.openPatientModal('${p.id}')" class="w-8 h-8 rounded-full text-slate-400 hover:text-medical-600 hover:bg-medical-50 flex items-center justify-center transition-colors" title="Edit Patient">
+                                    <i class="fa-solid fa-pen text-xs"></i>
+                                </button>
+                                <button onclick="window.confirmDeletePatient('${p.id}')" class="w-8 h-8 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors" title="Delete Patient">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Procedure Badge -->
+                        <div class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded-lg mb-3 max-w-full">
+                            <i class="fa-solid fa-stethoscope text-medical-500 text-[11px] shrink-0"></i>
+                            <span class="truncate">${safeProc}</span>
+                        </div>
+
+                        <!-- Dates Grid -->
+                        <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+                            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                                <span class="text-slate-400 block text-[10px] font-semibold uppercase tracking-wider mb-0.5">Last Visit</span>
+                                <span class="font-semibold text-slate-700 block">${formatDate(p.visitDate)}</span>
+                                <span class="text-slate-500 text-[11px] block">
+                                    ${getDayName(p.visitDate)}${p.visitTime ? ' • ' + formatTime(p.visitTime) : ''}
+                                </span>
+                            </div>
+                            <div class="p-2.5 rounded-xl border ${hasFuture ? (passedFuture ? 'bg-amber-50 border-amber-200' : 'bg-medical-50/70 border-medical-100') : 'bg-slate-50 border-slate-100'}">
+                                <span class="${hasFuture ? (passedFuture ? 'text-amber-700' : 'text-medical-700') : 'text-slate-400'} block text-[10px] font-semibold uppercase tracking-wider mb-0.5">
+                                    ${passedFuture ? 'Passed Appt' : 'Next Appt'}
+                                </span>
+                                ${hasFuture ? `
+                                    <span class="font-semibold ${passedFuture ? 'text-amber-900' : 'text-medical-900'} block">${formatDate(p.futureDate)}</span>
+                                    <span class="${passedFuture ? 'text-amber-700' : 'text-medical-700'} text-[11px] block">
+                                        ${getDayName(p.futureDate)}${p.futureTime ? ' • ' + formatTime(p.futureTime) : ''}
+                                    </span>
+                                ` : `<span class="text-slate-400 italic">Not scheduled</span>`}
+                            </div>
+                        </div>
+
+                        ${safeNotes ? `
+                            <p class="text-xs text-slate-500 bg-slate-50/80 p-2.5 rounded-lg border border-slate-100 line-clamp-2 mb-1">
+                                <i class="fa-regular fa-note-sticky text-slate-400 mr-1"></i> ${safeNotes}
+                            </p>
+                        ` : ''}
+                    </div>
+
+                    <!-- Financial Footer -->
+                    <div class="pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center">
+                        <div>
+                            <span class="text-[10px] text-slate-400 font-semibold uppercase block">Total</span>
+                            <span class="text-xs font-bold text-slate-700">${formatCurrency(p.totalCost)}</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-slate-400 font-semibold uppercase block">Paid</span>
+                            <span class="text-xs font-bold text-emerald-600">${formatCurrency(p.amountPaid)}</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-slate-400 font-semibold uppercase block">Remaining</span>
+                            <span class="text-xs font-bold ${hasDues ? 'text-rose-600' : 'text-slate-400'}">${formatCurrency(p.remainingCost)}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Master Render Function
+        function renderAll() {
+            updateDashboardStats();
+
+            const loadingState = document.getElementById('loading-state');
+            const emptyState = document.getElementById('empty-state');
+            const patientsGrid = document.getElementById('patients-grid');
+            const recordsHeader = document.getElementById('records-header');
+            const weeklyContainer = document.getElementById('weekly-schedule-container');
+            const passedContainer = document.getElementById('passed-appointments-container');
+            const pendingContainer = document.getElementById('pending-patients-container');
+            const todayContainer = document.getElementById('today-appointments-container');
+
+            loadingState.classList.add('hidden');
+
+            if (allPatients.length === 0) {
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                patientsGrid.classList.add('hidden');
+                recordsHeader.classList.add('hidden');
+                weeklyContainer.classList.add('hidden');
+                passedContainer.classList.add('hidden');
+                pendingContainer.classList.add('hidden');
+                todayContainer.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            const query = (searchInput.value || '').trim().toLowerCase();
+            const searchFiltered = allPatients.filter(p => {
+                if (!query) return true;
+                return (
+                    (p.name || '').toLowerCase().includes(query) ||
+                    (p.phone || '').toLowerCase().includes(query) ||
+                    (p.procedure || '').toLowerCase().includes(query)
+                );
+            });
+
+            // Categorize for Today, Passed, Pending, and Weekly Schedule
+            const weekDays = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+            const scheduleData = {};
+            weekDays.forEach(d => { scheduleData[d] = []; });
+
+            const passedAppts = [];
+            const pendingPatients = [];
+            let hasFutureAppts = false;
+
+            searchFiltered.forEach(p => {
+                if (p.isPending) {
+                    pendingPatients.push(p);
+                }
+                if (p.futureDate) {
+                    if (isAppointmentPassed(p.futureDate, p.futureTime)) {
+                        passedAppts.push(p);
+                    } else {
+                        const dayName = getDayName(p.futureDate);
+                        if (scheduleData[dayName]) {
+                            scheduleData[dayName].push(p);
+                            hasFutureAppts = true;
+                        }
+                    }
+                }
+            });
+
+            // 0. Render Today's Appointments Section (Chronological Order)
+            const todayStr = getTodayDateString();
+            const todayList = document.getElementById('today-appointments-list');
+            const todayBadge = document.getElementById('today-count-badge');
+            const todayDateLabel = document.getElementById('today-date-label');
+
+            const todayAppts = searchFiltered
+                .filter(p => p.futureDate === todayStr)
+                .sort((a, b) => {
+                    if (!a.futureTime && !b.futureTime) {
+                        return (a.name || '').localeCompare(b.name || '', ['ar', 'en']);
+                    }
+                    if (!a.futureTime) return 1;
+                    if (!b.futureTime) return -1;
+                    return a.futureTime.localeCompare(b.futureTime);
+                });
+
+            todayContainer.classList.remove('hidden');
+            todayDateLabel.innerText = `${getDayName(todayStr)}, ${formatDate(todayStr)}`;
+            todayBadge.innerText = todayAppts.length;
+
+            if (todayAppts.length > 0) {
+                todayList.className = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3";
+                todayList.innerHTML = todayAppts.map(p => {
+                    const passedNow = isAppointmentPassed(p.futureDate, p.futureTime);
+                    const waLink = getWhatsAppLink(p);
+                    const hasDues = (parseFloat(p.remainingCost) || 0) > 0;
+                    return `
+                        <div class="bg-white rounded-xl p-3.5 border ${passedNow ? 'border-amber-200' : 'border-medical-200'} shadow-sm flex flex-col justify-between gap-3">
+                            <div class="flex justify-between items-start gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                        <span class="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md ${passedNow ? 'bg-amber-100 text-amber-800' : 'bg-medical-100 text-medical-800'}">
+                                            <i class="fa-regular fa-clock text-[11px]"></i>
+                                            ${p.futureTime ? formatTime(p.futureTime) : 'No time set'}
+                                        </span>
+                                        ${hasDues ? `<span class="text-[11px] font-semibold bg-rose-50 text-rose-600 px-2 py-0.5 rounded-md border border-rose-100">Due: ${formatCurrency(p.remainingCost)}</span>` : ''}
+                                    </div>
+                                    <h4 class="font-bold text-slate-800 text-sm truncate">${escapeHtml(p.name)}</h4>
+                                    <p class="text-xs text-slate-500 truncate">${escapeHtml(p.procedure)}</p>
+                                    <a href="tel:${escapeHtml(p.phone)}" class="text-xs text-medical-600 hover:underline font-medium inline-flex items-center gap-1 mt-1">
+                                        <i class="fa-solid fa-phone text-[10px]"></i> ${escapeHtml(p.phone)}
+                                    </a>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${waLink ? `
+                                        <a href="${waLink}" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-full text-emerald-500 hover:bg-emerald-50 flex items-center justify-center transition-colors" title="Send WhatsApp Reminder">
+                                            <i class="fa-brands fa-whatsapp text-base"></i>
+                                        </a>
+                                    ` : ''}
+                                    <button onclick="window.openPatientModal('${p.id}')" class="w-8 h-8 rounded-full text-slate-400 hover:text-medical-600 hover:bg-medical-50 flex items-center justify-center transition-colors" title="Edit Patient">
+                                        <i class="fa-solid fa-pen text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-100">
+                                <button onclick="window.markAppointmentAttended('${p.id}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold py-1.5 px-2 rounded-lg transition-colors flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-check"></i> Attended
+                                </button>
+                                <button onclick="window.openRescheduleModal('${p.id}')" class="bg-medical-50 hover:bg-medical-100 text-medical-700 text-xs font-semibold py-1.5 px-2 rounded-lg transition-colors flex items-center justify-center gap-1">
+                                    <i class="fa-regular fa-calendar-plus"></i> Reschedule
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                todayList.className = "block";
+                todayList.innerHTML = `
+                    <div class="bg-white/80 rounded-xl p-4 border border-dashed border-medical-200 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-calendar-check text-medical-500"></i>
+                        <span>No appointments scheduled for today.</span>
+                    </div>
+                `;
+            }
+
+            // 1. Render Passed Appointments Action Section
+            if (passedAppts.length > 0) {
+                passedContainer.classList.remove('hidden');
+                document.getElementById('passed-count-badge').innerText = passedAppts.length;
+                const passedList = document.getElementById('passed-appointments-list');
+                passedList.innerHTML = passedAppts.map(p => `
+                    <div class="bg-white rounded-xl p-3.5 border border-amber-200 shadow-sm flex flex-col justify-between gap-3">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-slate-800 text-sm truncate">${escapeHtml(p.name)}</h4>
+                                <p class="text-xs text-slate-500 truncate">${escapeHtml(p.procedure)}</p>
+                                <p class="text-xs font-semibold text-amber-700 mt-1">
+                                    <i class="fa-regular fa-calendar-xmark mr-1"></i>
+                                    ${getDayName(p.futureDate)}, ${formatDate(p.futureDate)}${p.futureTime ? ' • ' + formatTime(p.futureTime) : ''}
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="window.clearAppointmentOnly('${p.id}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors" title="Remove appointment only">
+                                    <i class="fa-solid fa-xmark text-xs"></i>
+                                </button>
+                                <button onclick="window.confirmDeletePatient('${p.id}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors" title="Delete patient permanently">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100">
+                            <button onclick="window.markAppointmentAttended('${p.id}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold py-1.5 px-2 rounded-lg transition-colors flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-check"></i> Attended
+                            </button>
+                            <button onclick="window.moveToPending('${p.id}')" class="bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-semibold py-1.5 px-2 rounded-lg transition-colors flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-user-clock"></i> Pending
+                            </button>
+                            <button onclick="window.openRescheduleModal('${p.id}')" class="bg-medical-50 hover:bg-medical-100 text-medical-700 text-xs font-semibold py-1.5 px-2 rounded-lg transition-colors flex items-center justify-center gap-1">
+                                <i class="fa-regular fa-calendar-plus"></i> Move
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                passedContainer.classList.add('hidden');
+            }
+
+            // 2. Render Pending (No-Show) Patients Section
+            if (pendingPatients.length > 0) {
+                pendingContainer.classList.remove('hidden');
+                document.getElementById('pending-count-badge').innerText = pendingPatients.length;
+                const pendingList = document.getElementById('pending-patients-list');
+                pendingList.innerHTML = pendingPatients.map(p => {
+                    const waLink = getWhatsAppLink(p);
+                    return `
+                        <div class="bg-white rounded-xl p-3.5 border border-violet-200 shadow-sm flex flex-col justify-between gap-3">
+                            <div class="flex justify-between items-start gap-2">
+                                <div class="min-w-0">
+                                    <h4 class="font-bold text-slate-800 text-sm truncate">${escapeHtml(p.name)}</h4>
+                                    <p class="text-xs text-slate-500 truncate">${escapeHtml(p.procedure)}</p>
+                                    <a href="tel:${escapeHtml(p.phone)}" class="text-xs text-medical-600 hover:underline font-medium inline-flex items-center gap-1 mt-1">
+                                        <i class="fa-solid fa-phone text-[10px]"></i> ${escapeHtml(p.phone)}
+                                    </a>
+                                    ${p.missedDate ? `
+                                        <p class="text-[11px] font-medium text-violet-700 mt-1">
+                                            Missed: ${getDayName(p.missedDate)}, ${formatDate(p.missedDate)}${p.missedTime ? ' • ' + formatTime(p.missedTime) : ''}
+                                        </p>
+                                    ` : ''}
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${waLink ? `
+                                        <a href="${waLink}" target="_blank" rel="noopener noreferrer" class="w-7 h-7 rounded-lg text-emerald-500 hover:bg-emerald-50 flex items-center justify-center transition-colors" title="WhatsApp Patient">
+                                            <i class="fa-brands fa-whatsapp text-sm"></i>
+                                        </a>
+                                    ` : ''}
+                                    <button onclick="window.confirmDeletePatient('${p.id}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors" title="Delete patient permanently">
+                                        <i class="fa-solid fa-trash text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-100">
+                                <button onclick="window.openRescheduleModal('${p.id}')" class="bg-medical-50 hover:bg-medical-100 text-medical-700 text-xs font-semibold py-1.5 px-2 rounded-lg transition-colors flex items-center justify-center gap-1">
+                                    <i class="fa-regular fa-calendar-plus"></i> Reschedule
+                                </button>
+                                <button onclick="window.removeFromPending('${p.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-1.5 px-2 rounded-lg transition-colors flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-xmark"></i> Remove
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                pendingContainer.classList.add('hidden');
+            }
+
+            // 3. Render Weekly Schedule (Sat - Thu, excluding Friday)
+            if (hasFutureAppts) {
+                weeklyContainer.classList.remove('hidden');
+                const weeklyGrid = document.getElementById('weekly-schedule-grid');
+                const todayDayName = getDayName(todayStr);
+
+                weeklyGrid.innerHTML = weekDays.map(day => {
+                    const appts = scheduleData[day].sort((a, b) => {
+                        if (a.futureDate !== b.futureDate) return a.futureDate.localeCompare(b.futureDate);
+                        return (a.futureTime || '99:99').localeCompare(b.futureTime || '99:99');
+                    });
+                    const isTodayCol = day === todayDayName;
+                    return `
+                        <div class="bg-white rounded-2xl border ${isTodayCol ? 'border-medical-400 ring-1 ring-medical-200' : 'border-slate-200'} shadow-sm flex flex-col overflow-hidden">
+                            <div class="px-3.5 py-2.5 ${isTodayCol ? 'bg-medical-500 text-white' : 'bg-slate-50 text-slate-700 border-b border-slate-100'} flex justify-between items-center">
+                                <span class="font-bold text-sm">${day}</span>
+                                <span class="text-xs font-bold px-2 py-0.5 rounded-full ${isTodayCol ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}">${appts.length}</span>
+                            </div>
+                            <div class="p-2.5 space-y-2 flex-1 min-h-[110px]">
+                                ${appts.length === 0 ? `
+                                    <div class="h-full flex items-center justify-center text-xs text-slate-400 italic py-6">No visits</div>
+                                ` : appts.map(p => `
+                                    <div onclick="window.openPatientModal('${p.id}')" class="cursor-pointer p-2.5 rounded-xl bg-slate-50 hover:bg-medical-50 border border-slate-100 hover:border-medical-200 transition-colors">
+                                        <div class="flex items-center justify-between gap-1 mb-1">
+                                            <span class="text-[11px] font-bold text-medical-700">
+                                                <i class="fa-regular fa-clock mr-0.5"></i>${p.futureTime ? formatTime(p.futureTime) : 'Any time'}
+                                            </span>
+                                            <span class="text-[10px] text-slate-400 font-medium">${formatDate(p.futureDate)}</span>
+                                        </div>
+                                        <p class="font-bold text-xs text-slate-800 truncate">${escapeHtml(p.name)}</p>
+                                        <p class="text-[11px] text-slate-500 truncate">${escapeHtml(p.procedure)}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                weeklyContainer.classList.add('hidden');
+            }
+
+            // 4. Filter & Render All Patient Records
+            let listPatients = searchFiltered.filter(p => {
+                if (currentFilter === 'upcoming') {
+                    return Boolean(p.futureDate) && !isAppointmentPassed(p.futureDate, p.futureTime);
+                }
+                if (currentFilter === 'dues') {
+                    return (parseFloat(p.remainingCost) || 0) > 0;
+                }
+                return true;
+            });
+
+            recordsHeader.classList.remove('hidden');
+            patientsGrid.classList.remove('hidden');
+
+            const alphabetBar = document.getElementById('alphabet-bar');
+
+            if (currentSort === 'alpha') {
+                listPatients.sort((a, b) => (a.name || '').trim().localeCompare((b.name || '').trim(), ['ar', 'en'], { sensitivity: 'base' }));
+
+                const availableLetters = [];
+                listPatients.forEach(p => {
+                    const letter = getFirstLetterGroup(p.name);
+                    if (!availableLetters.includes(letter)) availableLetters.push(letter);
+                });
+
+                if (selectedLetter !== 'ALL' && !availableLetters.includes(selectedLetter)) {
+                    selectedLetter = 'ALL';
+                }
+
+                alphabetBar.classList.remove('hidden');
+                alphabetBar.innerHTML = [
+                    `<button type="button" onclick="window.setSelectedLetter('ALL')" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${selectedLetter === 'ALL' ? 'bg-medical-500 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}">ALL</button>`,
+                    ...availableLetters.map(letter => `
+                        <button type="button" onclick="window.setSelectedLetter('${escapeHtml(letter)}')" class="shrink-0 min-w-[28px] px-2 py-1 rounded-lg text-xs font-bold transition-colors ${selectedLetter === letter ? 'bg-medical-500 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}">${escapeHtml(letter)}</button>
+                    `)
+                ].join('');
+
+                const visiblePatients = selectedLetter === 'ALL'
+                    ? listPatients
+                    : listPatients.filter(p => getFirstLetterGroup(p.name) === selectedLetter);
+
+                document.getElementById('records-count-label').innerText = `${visiblePatients.length} patient${visiblePatients.length === 1 ? '' : 's'}`;
+
+                if (visiblePatients.length === 0) {
+                    patientsGrid.innerHTML = `
+                        <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+                            No patients match your current search or filter.
+                        </div>
+                    `;
+                    return;
+                }
+
+                const groups = {};
+                visiblePatients.forEach(p => {
+                    const letter = getFirstLetterGroup(p.name);
+                    if (!groups[letter]) groups[letter] = [];
+                    groups[letter].push(p);
+                });
+
+                patientsGrid.innerHTML = Object.keys(groups).map(letter => `
+                    <div>
+                        <div class="flex items-center gap-2 mb-3">
+                            <span class="w-8 h-8 rounded-lg bg-medical-500 text-white font-bold text-sm flex items-center justify-center shadow-sm">${escapeHtml(letter)}</span>
+                            <div class="h-px bg-slate-200 flex-1"></div>
+                            <span class="text-xs font-semibold text-slate-400">${groups[letter].length}</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            ${groups[letter].map(buildPatientCardHTML).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                alphabetBar.classList.add('hidden');
+                listPatients.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                document.getElementById('records-count-label').innerText = `${listPatients.length} patient${listPatients.length === 1 ? '' : 's'}`;
+
+                if (listPatients.length === 0) {
+                    patientsGrid.innerHTML = `
+                        <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+                            No patients match your current search or filter.
+                        </div>
+                    `;
+                    return;
+                }
+
+                patientsGrid.innerHTML = `
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${listPatients.map(buildPatientCardHTML).join('')}
+                    </div>
+                `;
+            }
+        }
+
+        // Search Listener
+        searchInput.addEventListener('input', renderAll);
+
+        // Add / Edit Patient Modal
+        window.openPatientModal = (docId = null) => {
+            form.reset();
+            document.getElementById('doc-id').value = '';
+            document.getElementById('visit-day-label').innerText = '';
+            document.getElementById('future-day-label').innerText = '';
+
+            if (docId) {
+                const p = allPatients.find(item => item.id === docId);
+                if (!p) return;
+                document.getElementById('modal-title').innerHTML = `<i class="fa-solid fa-user-pen text-medical-500"></i> Edit Patient Record`;
+                document.getElementById('save-btn-text').innerText = 'Update Record';
+                document.getElementById('doc-id').value = p.id;
+                document.getElementById('patient-name').value = p.name || '';
+                document.getElementById('patient-phone').value = p.phone || '';
+                document.getElementById('visit-date').value = p.visitDate || '';
+                document.getElementById('visit-time').value = p.visitTime || '';
+                document.getElementById('future-date').value = p.futureDate || '';
+                document.getElementById('future-time').value = p.futureTime || '';
+                document.getElementById('procedure').value = p.procedure || '';
+                document.getElementById('total-cost').value = p.totalCost ?? '';
+                document.getElementById('amount-paid').value = p.amountPaid ?? '';
+                document.getElementById('remaining-cost').value = p.remainingCost ?? '';
+                document.getElementById('doctor-notes').value = p.notes || '';
+
+                if (p.visitDate) document.getElementById('visit-day-label').innerText = `Day: ${getDayName(p.visitDate)}`;
+                if (p.futureDate) document.getElementById('future-day-label').innerText = `Day: ${getDayName(p.futureDate)}`;
+            } else {
+                document.getElementById('modal-title').innerHTML = `<i class="fa-solid fa-user-plus text-medical-500"></i> Add New Patient`;
+                document.getElementById('save-btn-text').innerText = 'Save Record';
+                const todayStr = getTodayDateString();
+                document.getElementById('visit-date').value = todayStr;
+                document.getElementById('visit-day-label').innerText = `Day: ${getDayName(todayStr)}`;
+                document.getElementById('total-cost').value = '';
+                document.getElementById('amount-paid').value = '';
+                document.getElementById('remaining-cost').value = '0.00';
+            }
+
+            showModal('patient-modal', 'patient-modal-content');
+        };
+
+        window.closePatientModal = () => hideModal('patient-modal', 'patient-modal-content');
+
+        // Save Patient Form Submission
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) {
+                showToast('Not connected to cloud yet. Tap "Connecting/Offline" to retry.', 'error');
+                return;
+            }
+            const docId = document.getElementById('doc-id').value;
+            const totalCost = parseFloat(totalCostInput.value) || 0;
+            const amountPaid = parseFloat(amountPaidInput.value) || 0;
+            const remainingCost = Math.max(0, totalCost - amountPaid);
+            const futureDate = document.getElementById('future-date').value || '';
+            const futureTime = document.getElementById('future-time').value || '';
+
+            const payload = {
+                name: document.getElementById('patient-name').value.trim(),
+                phone: document.getElementById('patient-phone').value.trim(),
+                visitDate: document.getElementById('visit-date').value,
+                visitTime: document.getElementById('visit-time').value || '',
+                futureDate,
+                futureTime,
+                procedure: document.getElementById('procedure').value.trim(),
+                totalCost,
+                amountPaid,
+                remainingCost,
+                notes: document.getElementById('doctor-notes').value.trim(),
+                updatedAt: Date.now()
+            };
+
+            if (futureDate && !isAppointmentPassed(futureDate, futureTime)) {
+                payload.isPending = false;
+                payload.missedDate = '';
+                payload.missedTime = '';
+            }
+
+            try {
+                if (docId) {
+                    await updateDoc(doc(patientsColRef, docId), payload);
+                    showToast('Patient record updated successfully!');
+                } else {
+                    payload.createdAt = Date.now();
+                    payload.isPending = false;
+                    await addDoc(patientsColRef, payload);
+                    showToast('New patient added successfully!');
+                }
+                window.closePatientModal();
+            } catch (err) {
+                console.error('Error saving patient:', err);
+                showToast('Failed to save patient record.', 'error');
+            }
+        });
+
+        // Appointment Actions
+        window.markAppointmentAttended = async (docId) => {
+            const p = allPatients.find(item => item.id === docId);
+            if (!p) return;
+            try {
+                await updateDoc(doc(patientsColRef, docId), {
+                    visitDate: p.futureDate || p.visitDate || getTodayDateString(),
+                    visitTime: p.futureTime || p.visitTime || '',
+                    futureDate: '',
+                    futureTime: '',
+                    isPending: false,
+                    missedDate: '',
+                    missedTime: '',
+                    updatedAt: Date.now()
+                });
+                showToast(`Marked ${p.name} as attended.`);
+            } catch (err) {
+                console.error(err);
+                showToast('Error updating appointment.', 'error');
+            }
+        };
+
+        window.moveToPending = async (docId) => {
+            const p = allPatients.find(item => item.id === docId);
+            if (!p) return;
+            try {
+                await updateDoc(doc(patientsColRef, docId), {
+                    isPending: true,
+                    missedDate: p.futureDate || '',
+                    missedTime: p.futureTime || '',
+                    futureDate: '',
+                    futureTime: '',
+                    updatedAt: Date.now()
+                });
+                showToast(`Moved ${p.name} to Pending (No-Show).`, 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Error moving patient to Pending.', 'error');
+            }
+        };
+
+        window.removeFromPending = async (docId) => {
+            try {
+                await updateDoc(doc(patientsColRef, docId), {
+                    isPending: false,
+                    missedDate: '',
+                    missedTime: '',
+                    updatedAt: Date.now()
+                });
+                showToast('Removed from Pending list.');
+            } catch (err) {
+                console.error(err);
+                showToast('Error removing from Pending.', 'error');
+            }
+        };
+
+        window.clearAppointmentOnly = async (docId) => {
+            try {
+                await updateDoc(doc(patientsColRef, docId), {
+                    futureDate: '',
+                    futureTime: '',
+                    updatedAt: Date.now()
+                });
+                showToast('Appointment cleared from schedule.');
+            } catch (err) {
+                console.error(err);
+                showToast('Error clearing appointment.', 'error');
+            }
+        };
+
+        // Quick Reschedule Modal
+        window.openRescheduleModal = (docId) => {
+            const p = allPatients.find(item => item.id === docId);
+            if (!p) return;
+            document.getElementById('reschedule-doc-id').value = p.id;
+            document.getElementById('reschedule-patient-name').innerText = p.name;
+            document.getElementById('reschedule-date').value = '';
+            document.getElementById('reschedule-time').value = p.futureTime || p.missedTime || '';
+            document.getElementById('reschedule-day-label').innerText = '';
+            showModal('reschedule-modal', 'reschedule-modal-content');
+        };
+
+        window.closeRescheduleModal = () => hideModal('reschedule-modal', 'reschedule-modal-content');
+
+        document.getElementById('reschedule-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const docId = document.getElementById('reschedule-doc-id').value;
+            const newDate = document.getElementById('reschedule-date').value;
+            const newTime = document.getElementById('reschedule-time').value || '';
+
+            try {
+                await updateDoc(doc(patientsColRef, docId), {
+                    futureDate: newDate,
+                    futureTime: newTime,
+                    isPending: false,
+                    missedDate: '',
+                    missedTime: '',
+                    updatedAt: Date.now()
+                });
+                showToast('Appointment rescheduled successfully!');
+                window.closeRescheduleModal();
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to reschedule appointment.', 'error');
+            }
+        });
+
+        // Custom Confirm Delete Modal
+        window.confirmDeletePatient = (docId) => {
+            deleteActionCallback = async () => {
+                try {
+                    await deleteDoc(doc(patientsColRef, docId));
+                    showToast('Patient record deleted.');
+                } catch (err) {
+                    console.error(err);
+                    showToast('Failed to delete patient.', 'error');
+                }
+            };
+            showModal('confirm-modal', 'confirm-modal-content');
+        };
+
+        window.closeConfirmModal = () => {
+            deleteActionCallback = null;
+            hideModal('confirm-modal', 'confirm-modal-content');
+        };
+
+        document.getElementById('confirm-action-btn').addEventListener('click', async () => {
+            if (typeof deleteActionCallback === 'function') {
+                await deleteActionCallback();
+            }
+            window.closeConfirmModal();
+        });
+
+        // Admin Authentication Modal (Login Only)
+        window.openAuthModal = async () => {
+            if (isAdmin) {
+                if (demoAdminMode) {
+                    demoAdminMode = false;
+                    isAdmin = false;
+                    updateAdminUI();
+                    showToast('Logged out of Admin mode.', 'info');
+                    return;
+                }
+                try {
+                    await signOut(auth);
+                    isAdmin = false;
+                    updateAdminUI();
+                    showToast('Logged out of Admin mode.', 'info');
+                    await signInAnonymously(auth);
+                } catch (err) {
+                    console.error(err);
+                    isAdmin = false;
+                    updateAdminUI();
+                }
+                return;
+            }
+            document.getElementById('auth-form').reset();
+            showModal('auth-modal', 'auth-modal-content');
+        };
+
+        window.closeAuthModal = () => hideModal('auth-modal', 'auth-modal-content');
+
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const submitBtn = document.getElementById('auth-submit-btn');
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'Signing in...';
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                isAdmin = true;
+                demoAdminMode = false;
+                updateAdminUI();
+                window.closeAuthModal();
+                showToast('Admin access granted!');
+            } catch (err) {
+                console.warn('Auth error:', err.code);
+                if (!hasCustomConfig && (err.code === 'auth/operation-not-allowed' || err.code === 'auth/invalid-api-key')) {
+                    demoAdminMode = true;
+                    isAdmin = true;
+                    updateAdminUI();
+                    window.closeAuthModal();
+                    showToast('Demo Admin Mode enabled (Preview environment).', 'info');
+                } else {
+                    showToast('Invalid admin email or password.', 'error');
+                }
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'Login';
+            }
+        });
+
+        // Backup & Restore (Export / Import)
+        window.openBackupModal = () => {
+            document.getElementById('backup-patient-count').innerText = allPatients.length;
+            showModal('backup-modal', 'backup-modal-content');
+        };
+
+        window.closeBackupModal = () => hideModal('backup-modal', 'backup-modal-content');
+
+        window.exportBackupJSON = () => {
+            if (allPatients.length === 0) {
+                showToast('No patient records to export.', 'info');
+                return;
+            }
+            const exportData = allPatients.map(({ id, ...rest }) => rest);
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `dental-clinic-backup-${getTodayDateString()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON backup downloaded!');
+        };
+
+        window.exportBackupCSV = () => {
+            if (allPatients.length === 0) {
+                showToast('No patient records to export.', 'info');
+                return;
+            }
+            const headers = ['Patient Name', 'Phone', 'Procedure', 'Visit Date', 'Visit Time', 'Next Appt Date', 'Next Appt Time', 'Total Cost (EGP)', 'Amount Paid (EGP)', 'Remaining Cost (EGP)', 'Pending Status', 'Doctor Notes'];
+            const escapeCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+            const rows = allPatients.map(p => [
+                p.name, p.phone, p.procedure, p.visitDate, p.visitTime,
+                p.futureDate, p.futureTime, p.totalCost, p.amountPaid, p.remainingCost,
+                p.isPending ? 'Pending' : 'Active', p.notes
+            ].map(escapeCSV).join(','));
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `dental-clinic-patients-${getTodayDateString()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Excel CSV file downloaded!');
+        };
+
+        window.importBackupJSON = async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const triggerBtn = document.getElementById('import-trigger-btn');
+            triggerBtn.disabled = true;
+            triggerBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Importing...`;
+
+            try {
+                const text = await file.text();
+                const imported = JSON.parse(text);
+                if (!Array.isArray(imported)) {
+                    throw new Error('Invalid backup format');
+                }
+
+                const existingKeys = new Set(
+                    allPatients.map(p => `${(p.name || '').trim().toLowerCase()}|${(p.phone || '').replace(/\D/g, '')}`)
+                );
+
+                let addedCount = 0;
+                let skippedCount = 0;
+
+                for (const item of imported) {
+                    const key = `${(item.name || '').trim().toLowerCase()}|${(item.phone || '').replace(/\D/g, '')}`;
+                    if (!item.name || existingKeys.has(key)) {
+                        skippedCount++;
+                        continue;
+                    }
+                    const totalCost = parseFloat(item.totalCost) || 0;
+                    const amountPaid = parseFloat(item.amountPaid) || 0;
+                    await addDoc(patientsColRef, {
+                        name: String(item.name || '').trim(),
+                        phone: String(item.phone || '').trim(),
+                        procedure: String(item.procedure || '').trim(),
+                        visitDate: item.visitDate || getTodayDateString(),
+                        visitTime: item.visitTime || '',
+                        futureDate: item.futureDate || '',
+                        futureTime: item.futureTime || '',
+                        totalCost,
+                        amountPaid,
+                        remainingCost: Math.max(0, totalCost - amountPaid),
+                        notes: item.notes || '',
+                        isPending: Boolean(item.isPending),
+                        missedDate: item.missedDate || '',
+                        missedTime: item.missedTime || '',
+                        createdAt: item.createdAt || Date.now(),
+                        updatedAt: Date.now()
+                    });
+                    existingKeys.add(key);
+                    addedCount++;
+                }
+
+                showToast(`Imported ${addedCount} patient(s). Skipped ${skippedCount} duplicate(s).`);
+                window.closeBackupModal();
+            } catch (err) {
+                console.error('Import error:', err);
+                showToast('Failed to import backup file. Please check the JSON format.', 'error');
+            } finally {
+                event.target.value = '';
+                triggerBtn.disabled = false;
+                triggerBtn.innerHTML = `<i class="fa-solid fa-file-import"></i> Choose Backup File to Import`;
+            }
+        };
+
+        // Start Real-time Firestore Listener
+        function startRealtimeSync() {
+            if (!currentUser) return;
+            if (unsubscribe) {
+                unsubscribe();
+                unsubscribe = null;
+            }
+            if (connectionTimeout) clearTimeout(connectionTimeout);
+
+            connectionTimeout = setTimeout(() => {
+                const loadingEl = document.getElementById('loading-state');
+                if (loadingEl && !loadingEl.classList.contains('hidden')) {
+                    setConnectionStatus('offline');
+                    loadingEl.classList.add('hidden');
+                    showToast('Connection timed out. Tap Offline to retry.', 'error');
+                }
+            }, 12000);
+
+            unsubscribe = onSnapshot(patientsColRef, { includeMetadataChanges: true }, (snapshot) => {
+                if (connectionTimeout) {
+                    clearTimeout(connectionTimeout);
+                    connectionTimeout = null;
+                }
+                allPatients = snapshot.docs.map(docSnap => ({
+                    id: docSnap.id,
+                    ...docSnap.data()
+                }));
+                if (navigator.onLine === false) {
+                    setConnectionStatus('offline');
+                } else {
+                    setConnectionStatus('connected');
+                }
+                renderAll();
+            }, (error) => {
+                if (connectionTimeout) {
+                    clearTimeout(connectionTimeout);
+                    connectionTimeout = null;
+                }
+                console.error('Firestore listener error:', error);
+                setConnectionStatus('error');
+                document.getElementById('loading-state').classList.add('hidden');
+                showToast('Connection issue with database. Tap status to retry.', 'error');
+            });
+        }
+
+        // Initialize Authentication & App
+        async function initApp() {
+            if (!hasCloudConfig) {
+                setConnectionStatus('unconfigured');
+                document.getElementById('loading-state').classList.add('hidden');
+                showToast('Please paste your Firebase config in index.html to enable Live Sync.', 'error');
+                return;
+            }
+
+            if (navigator.onLine === false) {
+                setConnectionStatus('offline');
+                showToast('You appear to be offline. Waiting for internet...', 'error');
+                return;
+            }
+
+            setConnectionStatus('connecting');
+            try {
+                if (!hasCustomConfig && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    try {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } catch (tokenErr) {
+                        console.warn('Custom token failed, falling back to anonymous auth:', tokenErr.code || tokenErr.message);
+                        await signInAnonymously(auth);
+                    }
+                } else if (!auth.currentUser) {
+                    await signInAnonymously(auth);
+                } else {
+                    currentUser = auth.currentUser;
+                    startRealtimeSync();
+                }
+            } catch (err) {
+                console.error('Auth failed:', err.code || err.message);
+                setConnectionStatus('error');
+                document.getElementById('loading-state').classList.add('hidden');
+                showToast('Could not connect to server. Tap Offline to retry.', 'error');
+            }
+        }
+
+        // Manual & Automatic Reconnect Handler
+        window.retryConnection = async () => {
+            if (!hasCloudConfig) {
+                showToast('Add your Firebase config inside index.html to activate Live Sync.', 'info');
+                return;
+            }
+            setConnectionStatus('connecting');
+            try {
+                await enableNetwork(db);
+            } catch (e) {
+                console.warn('enableNetwork warning:', e);
+            }
+            if (!auth.currentUser) {
+                await initApp();
+            } else {
+                currentUser = auth.currentUser;
+                startRealtimeSync();
+                showToast('Reconnecting Live Sync...', 'info');
+            }
+        };
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                isAdmin = (!user.isAnonymous && Boolean(user.email)) || demoAdminMode;
+                updateAdminUI();
+                startRealtimeSync();
+            }
+        });
+
+        window.addEventListener('online', () => {
+            showToast('Internet restored. Syncing...', 'info');
+            window.retryConnection();
+        });
+
+        window.addEventListener('offline', () => {
+            setConnectionStatus('offline');
+            showToast('Internet connection lost.', 'error');
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && hasCloudConfig && navigator.onLine) {
+                enableNetwork(db).catch(() => {});
+                if (!currentUser) {
+                    initApp();
+                } else if (!unsubscribe) {
+                    startRealtimeSync();
+                }
+            }
+        });
+
+        // Periodically re-check passed appointments every 60 seconds
+        setInterval(() => {
+            if (allPatients.length > 0) {
+                renderAll();
+            }
+        }, 60000);
+
+        // Kick off app
+        initApp();
+    </script>
+</body>
+</html>
